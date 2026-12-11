@@ -197,7 +197,7 @@ class FFmpegStreamer:
             proceso = estado.proceso
             corriendo = proceso is not None and proceso.poll() is None
             uptime = None
-            if estado.started_at is not None:
+            if corriendo and estado.started_at is not None:  # parado: sin uptime (antes seguía sumando)
                 uptime = (datetime.now(UTC) - estado.started_at).total_seconds()
             return {
                 "running": corriendo,

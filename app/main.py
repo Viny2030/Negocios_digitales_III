@@ -57,6 +57,13 @@ async def lifespan(app: FastAPI):
         logger.warning("ADMIN_TOKEN vacío: los endpoints de control quedan abiertos (aceptable solo en local).")
 
     if settings.scheduler_enabled:
+        # La playlist del bloque actual se escribe ANTES del autostart: en
+        # Railway playlist.txt no está en el Volume (solo media/videos), así que
+        # un contenedor nuevo arranca sin ella. scheduler.start() solo agenda la
+        # task, que recién corre después del yield: sin este paso, AUTOSTART
+        # fallaba con "playlist vacía" y el canal quedaba fuera del aire tras
+        # cada deploy. De paso, el primer ciclo ya no hace un reload innecesario.
+        scheduler.forzar()
         scheduler.start()
     if settings.watchdog_enabled:
         watchdog.start()

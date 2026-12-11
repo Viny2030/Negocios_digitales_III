@@ -73,9 +73,10 @@ def agregar(body: AddClipRequest) -> PlaylistResponse:
 
 @router.put("/reorder", response_model=PlaylistResponse, dependencies=[Depends(verificar_admin_token)])
 def reordenar(body: ReorderRequest) -> PlaylistResponse:
-    actuales = set(leer_playlist())
-    nuevos = set(body.orden)
-    if actuales != nuevos:
+    actuales = leer_playlist()
+    # Comparar como multiconjunto: con set(), ["a", "a", "b"] pasaba la
+    # validación y duplicaba un clip en la playlist que lee ffmpeg.
+    if sorted(actuales) != sorted(body.orden):
         raise HTTPException(
             status_code=400,
             detail="El nuevo orden tiene que contener EXACTAMENTE los mismos archivos que la "

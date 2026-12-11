@@ -45,7 +45,10 @@ def _medir(ruta: Path) -> tuple[float, float]:
 def main() -> int:
     aplicar = "--aplicar" in sys.argv
     objetivo = settings.video_bitrate_kbps
-    clips = sorted(p for p in settings.media_dir.iterdir() if p.is_file() and p.suffix.lower() in EXTENSIONES_VIDEO)
+    clips = sorted(
+        p for p in settings.media_dir.iterdir()
+        if p.is_file() and p.suffix.lower() in EXTENSIONES_VIDEO and not p.name.startswith(".")
+    )
     pendientes = 0
     for clip in clips:
         kbps, gop = _medir(clip)
@@ -56,7 +59,10 @@ def main() -> int:
         pendientes += 1
         if not aplicar:
             continue
-        tmp = clip.with_name(clip.stem + ".renorm.tmp.mp4")
+        # Con punto adelante: el scheduler arma los bloques por prefijo de nombre, y
+        # "jur_x.renorm.tmp.mp4" (a medio escribir) entraba en la playlist si
+        # cambiaba el bloque durante la recodificación.
+        tmp = clip.with_name(f".{clip.stem}.renorm.tmp.mp4")
         r = subprocess.run(
             [settings.ffmpeg_bin, "-v", "error", "-y", "-i", str(clip), *_perfil_video(), *PERFIL_AUDIO, str(tmp)],
             capture_output=True, text=True,

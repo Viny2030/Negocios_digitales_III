@@ -27,6 +27,7 @@ atómica (escriben a un .tmp y hacen os.replace) para que un fallo a mitad de
 escritura no deje al streamer leyendo una playlist corrupta la próxima vez
 que arranque.
 """
+
 from __future__ import annotations
 
 import os
@@ -69,7 +70,7 @@ def leer_playlist() -> list[str]:
         if linea.startswith("file "):
             # quita "file " y las comillas simples, y se queda solo con el
             # nombre de archivo sin importar qué ruta haya quedado escrita.
-            ruta = linea[len("file "):].strip().strip("'")
+            ruta = linea[len("file ") :].strip().strip("'")
             nombres.append(Path(ruta).name)
     return nombres
 

@@ -7,6 +7,7 @@ arranca igual (para poder levantar el control panel y probar el streamer
 con un fallback local), pero cada servicio que dependa de esa credencial
 avisa explícitamente en vez de fallar en silencio — ver services/ai_service.py.
 """
+
 from __future__ import annotations
 
 import os

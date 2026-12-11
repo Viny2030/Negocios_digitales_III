@@ -17,6 +17,7 @@ porque el espectador ve YouTube con demora; hay que calibrar ese valor con la
 transmisión real. Un reinicio de ffmpeg (cambio de bloque, watchdog) arranca
 la cuenta de cero automáticamente, porque started_at cambia.
 """
+
 from __future__ import annotations
 
 import re
@@ -65,7 +66,9 @@ def duracion(nombre_clip: str) -> float | None:
     ruta = settings.media_dir / nombre_clip
     if not ruta.exists():
         return None
-    return _duracion_cacheada(str(ruta), ruta.stat().st_mtime)  # mtime en la clave: un clip regenerado se vuelve a medir
+    return _duracion_cacheada(
+        str(ruta), ruta.stat().st_mtime
+    )  # mtime en la clave: un clip regenerado se vuelve a medir
 
 
 @lru_cache(maxsize=512)

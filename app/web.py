@@ -8,6 +8,7 @@ canal configurado en YOUTUBE_CHANNEL_ID, o por un aviso si no hay canal. El ID
 se valida contra el formato de YouTube (UC + 22 caracteres) antes de meterlo
 en el HTML, para que una variable mal cargada no pueda inyectar nada.
 """
+
 from __future__ import annotations
 
 import re

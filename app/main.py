@@ -24,6 +24,7 @@ mientras se suponía que tenía que seguir transmitiendo — necesario para que
 la emisión sea de verdad PERMANENTE y no dependa de que alguien note un
 corte y llame a POST /stream/start a mano.
 """
+
 from __future__ import annotations
 
 import logging

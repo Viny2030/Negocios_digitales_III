@@ -11,6 +11,7 @@ Pendiente real para más adelante (no cubierto todavía): subtítulos
 automáticos y placas dinámicas con datos (fecha, clima, agenda en
 pantalla) — hoy el fondo es una imagen fija o un color sólido.
 """
+
 from __future__ import annotations
 
 from pathlib import Path
@@ -49,7 +50,9 @@ class GuionResponse(BaseModel):
 class VozRequest(BaseModel):
     texto: str
     nombre_archivo: NombreArchivo  # sin extensión — se guarda como <nombre_archivo>.wav
-    voice_id: NombreArchivo | None = None  # nombre de un modelo Piper ya descargado; pisa PIPER_VOICE_DEFAULT del .env para esta llamada puntual
+    voice_id: NombreArchivo | None = (
+        None  # nombre de un modelo Piper ya descargado; pisa PIPER_VOICE_DEFAULT del .env para esta llamada puntual
+    )
 
 
 class VozResponse(BaseModel):
@@ -149,8 +152,12 @@ def crear_clip(body: ClipRequest) -> ClipResponse:
     ruta_video = settings.media_dir / f"{body.nombre_archivo}.mp4"
     try:
         armar_clip_narrado(
-            voz.ruta, ruta_video, imagen_fondo=imagen, color_fondo=body.color_fondo,
-            rotulo=body.rotulo, rotulo_secundario=body.rotulo_secundario,
+            voz.ruta,
+            ruta_video,
+            imagen_fondo=imagen,
+            color_fondo=body.color_fondo,
+            rotulo=body.rotulo,
+            rotulo_secundario=body.rotulo_secundario,
         )
     except MediaValidationError as e:
         raise HTTPException(status_code=500, detail=str(e)) from e

@@ -23,6 +23,7 @@ Si más adelante hace falta un hot-swap sin corte, la alternativa es
 FFmpeg leyendo de un named pipe / `ffconcat` regenerado con seek, que es
 bastante más complejo — no vale la pena para el alcance actual.
 """
+
 from __future__ import annotations
 
 import logging
@@ -93,6 +94,7 @@ class FFmpegStreamer:
                 "clave de stream de YouTube Live. Ver .env.example."
             )
         destino = f"{settings.rtmp_url}/{settings.rtmp_stream_key}"
+        # fmt: off
         return [
             settings.ffmpeg_bin,
             "-hide_banner",
@@ -113,6 +115,7 @@ class FFmpegStreamer:
             "-f", "flv",
             destino,
         ]
+        # fmt: on
 
     def _leer_stderr(self, proceso: subprocess.Popen) -> None:
         """FFmpeg escribe su progreso y errores en stderr. Hay que drenarlo en
@@ -149,9 +152,7 @@ class FFmpegStreamer:
             )
             self._estado = _EstadoStreamer(proceso=proceso, started_at=datetime.now(UTC), playlist=playlist)
             self._debe_estar_corriendo = True
-            self._reader_thread = threading.Thread(
-                target=self._leer_stderr, args=(proceso,), daemon=True
-            )
+            self._reader_thread = threading.Thread(target=self._leer_stderr, args=(proceso,), daemon=True)
             self._reader_thread.start()
 
     def stop(self, timeout: float = 10.0) -> None:

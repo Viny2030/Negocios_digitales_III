@@ -25,6 +25,7 @@ proceso, ni siquiera POST /stream/start lo reseteaba): un problema
 transitorio dejaba el canal caído aunque después se resolviera solo.
 POST /stream/start sí resetea el contador ahora (ver `resetear()`).
 """
+
 from __future__ import annotations
 
 import asyncio

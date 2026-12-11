@@ -1,4 +1,5 @@
 """api/v1/router.py — Centralizador de endpoints v1."""
+
 from fastapi import APIRouter
 
 from app.api.v1 import ai_generator, playlist, stream

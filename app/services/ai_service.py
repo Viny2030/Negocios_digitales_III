@@ -28,6 +28,7 @@ final — son los tiempos de los subtítulos (ver services/subtitulos.py). De
 paso desaparece el problema de encoding del pipe de stdin en Windows (FIX
 2026-09-17): el texto ya no cruza ningún pipe.
 """
+
 from __future__ import annotations
 
 import json

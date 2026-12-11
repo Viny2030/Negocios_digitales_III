@@ -11,6 +11,7 @@ Mismo patrón que app/api/deps.py::verify_admin_token del otro proyecto
 las pruebas por Swagger/PowerShell mientras no se configure. En Railway,
 configurar ADMIN_TOKEN es en la práctica OBLIGATORIO (ver README).
 """
+
 from __future__ import annotations
 
 import secrets

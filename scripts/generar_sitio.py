@@ -13,6 +13,7 @@ app/web.py reemplaza al servir según YOUTUBE_CHANNEL_ID (ver .env.example).
 Después de cambiar este archivo, volver a correrlo y commitear los dos HTML:
 tests/test_sitio.py falla si quedaron desactualizados.
 """
+
 from __future__ import annotations
 
 import sys
@@ -45,11 +46,22 @@ NODOS_FUNC = [
     ("web", 3, 6, "publica"),
 ]
 ARISTAS_FUNC = [
-    ("op", "clip"), ("llm", "clip"), ("piper", "clip"), ("placas", "clip"),
-    ("clip", "audio"), ("clip", "videos"), ("clip", "playlist"),
-    ("reloj", "sched"), ("videos", "sched"), ("sched", "playlist"),
-    ("playlist", "stream"), ("wd", "stream"),
-    ("stream", "yt"), ("stream", "api"), ("yt", "web"), ("api", "web"),
+    ("op", "clip"),
+    ("llm", "clip"),
+    ("piper", "clip"),
+    ("placas", "clip"),
+    ("clip", "audio"),
+    ("clip", "videos"),
+    ("clip", "playlist"),
+    ("reloj", "sched"),
+    ("videos", "sched"),
+    ("sched", "playlist"),
+    ("playlist", "stream"),
+    ("wd", "stream"),
+    ("stream", "yt"),
+    ("stream", "api"),
+    ("yt", "web"),
+    ("api", "web"),
 ]
 TEXTOS_FUNC = {
     "es": {
@@ -122,15 +134,33 @@ MODALIDAD_EN = {
 }
 # id, bloque, texto es, texto en, detalle es, detalle en
 CONTENIDOS = [
-    ("agenda", "b0", "Agenda, becas y convocatorias", "Agenda, grants and calls", "umsa_despierta_*", "umsa_despierta_*"),
+    (
+        "agenda",
+        "b0",
+        "Agenda, becas y convocatorias",
+        "Agenda, grants and calls",
+        "umsa_despierta_*",
+        "umsa_despierta_*",
+    ),
     *[
-        (p.nombre_archivo, next(b[0] for b in BLOQUES if b[4] == p.facultad), p.nombre, p.nombre_en,
-         f"{p.nivel.capitalize()} · {p.modalidad}",
-         f"{'Undergraduate' if p.nivel == 'grado' else 'Graduate'} · {MODALIDAD_EN[p.modalidad]}")
+        (
+            p.nombre_archivo,
+            next(b[0] for b in BLOQUES if b[4] == p.facultad),
+            p.nombre,
+            p.nombre_en,
+            f"{p.nivel.capitalize()} · {p.modalidad}",
+            f"{'Undergraduate' if p.nivel == 'grado' else 'Graduate'} · {MODALIDAD_EN[p.modalidad]}",
+        )
         for p in PROGRAMAS
     ],
-    ("rotacion", None, "Rotación de todas las carreras", "Rotation of all programs",
-     "de 22 a 7 h y en los bloques sin clips propios", "22–07 h and blocks without their own clips"),
+    (
+        "rotacion",
+        None,
+        "Rotación de todas las carreras",
+        "Rotation of all programs",
+        "de 22 a 7 h y en los bloques sin clips propios",
+        "22–07 h and blocks without their own clips",
+    ),
 ]
 COLUMNAS_INFO = {"es": ["Bloque de la grilla", "Carreras que emite"], "en": ["Schedule block", "Programs it streams"]}
 
@@ -138,7 +168,14 @@ COLUMNAS_INFO = {"es": ["Bloque de la grilla", "Carreras que emite"], "en": ["Sc
 # Dibujo SVG
 # --------------------------------------------------------------------------
 ANCHO_NODO, ALTO_NODO = 220, 50
-COLORES = {"fuente": "c-fuente", "proceso": "c-proceso", "dato": "c-dato", "publica": "c-publica", "bloque": "c-proceso", "contenido": "c-dato"}
+COLORES = {
+    "fuente": "c-fuente",
+    "proceso": "c-proceso",
+    "dato": "c-dato",
+    "publica": "c-publica",
+    "bloque": "c-proceso",
+    "contenido": "c-dato",
+}
 
 
 def _pos(col: float, fila: float, x0: int, paso_x: int, y0: int, paso_y: int) -> tuple[float, float]:
@@ -146,7 +183,13 @@ def _pos(col: float, fila: float, x0: int, paso_x: int, y0: int, paso_y: int) ->
 
 
 def _nodo_svg(
-    x: float, y: float, tipo: str, titulo: str | list[str], lineas: list[str], ancho: int = ANCHO_NODO, alto: int = ALTO_NODO
+    x: float,
+    y: float,
+    tipo: str,
+    titulo: str | list[str],
+    lineas: list[str],
+    ancho: int = ANCHO_NODO,
+    alto: int = ALTO_NODO,
 ) -> str:
     """`titulo` puede venir ya partido en varias líneas (nombres de carrera largos)."""
     titulos = [titulo] if isinstance(titulo, str) else titulo
@@ -155,7 +198,9 @@ def _nodo_svg(
         f'<rect x="{x:.0f}" y="{y:.0f}" width="{ancho}" height="{alto}" rx="8"/>',
     ]
     if len(titulos) == 1 and alto == ALTO_NODO:  # caja estándar: misma disposición que siempre
-        partes.append(f'<text x="{x + 10:.0f}" y="{y + (21 if lineas else 30):.0f}" class="t1">{escape(titulos[0])}</text>')
+        partes.append(
+            f'<text x="{x + 10:.0f}" y="{y + (21 if lineas else 30):.0f}" class="t1">{escape(titulos[0])}</text>'
+        )
         y_lineas = y + 39
     else:
         for i, t in enumerate(titulos):
@@ -167,7 +212,9 @@ def _nodo_svg(
     return "".join(partes)
 
 
-def _arista_svg(a: tuple[float, float], b: tuple[float, float], alto_a: float = ALTO_NODO, alto_b: float = ALTO_NODO) -> str:
+def _arista_svg(
+    a: tuple[float, float], b: tuple[float, float], alto_a: float = ALTO_NODO, alto_b: float = ALTO_NODO
+) -> str:
     (ax, ay), (bx, by) = a, b
     if bx > ax:  # hacia adelante: borde derecho → borde izquierdo
         x1, y1, x2, y2 = ax + ANCHO_NODO, ay + alto_a / 2, bx, by + alto_b / 2
@@ -190,7 +237,9 @@ def _svg(ancho: int, alto: int, aria: str, cuerpo: list[str]) -> str:
         'orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="punta"/></marker></defs>'
     )
     return (
-        f'<svg viewBox="0 0 {ancho} {alto}" style="max-width:{ancho}px" role="img" aria-label="{escape(aria)}">{defs}' + "".join(cuerpo) + "</svg>"
+        f'<svg viewBox="0 0 {ancho} {alto}" style="max-width:{ancho}px" role="img" aria-label="{escape(aria)}">{defs}'
+        + "".join(cuerpo)
+        + "</svg>"
     )
 
 
@@ -265,7 +314,9 @@ def grafo_informacion(lang: str) -> str:
     for c in CONTENIDOS:
         detalle = c[4] if lang == "es" else c[5]
         cuerpo.append(
-            _nodo_svg(*pos[c[0]], "contenido", _lineas_titulo(c, lang), [detalle], ancho=ANCHO_CONTENIDO, alto=alto[c[0]])
+            _nodo_svg(
+                *pos[c[0]], "contenido", _lineas_titulo(c, lang), [detalle], ancho=ANCHO_CONTENIDO, alto=alto[c[0]]
+            )
         )
     aria = (
         "Grafo de información: bloques de la grilla y las carreras que emite cada uno"
@@ -536,7 +587,11 @@ def render(lang: str) -> str:
     href, idioma = t["otro_idioma"]
     nav += f'<a class="idioma" href="{href}" hreflang="{"en" if lang == "es" else "es"}">{escape(idioma)}</a>'
     manual = t["manual"].replace("__GRILLA__", _filas_grilla(lang))
-    grafos = t["grafos"].replace("__GRAFO_FUNC__", grafo_funcionamiento(lang)).replace("__GRAFO_INFO__", grafo_informacion(lang))
+    grafos = (
+        t["grafos"]
+        .replace("__GRAFO_FUNC__", grafo_funcionamiento(lang))
+        .replace("__GRAFO_INFO__", grafo_informacion(lang))
+    )
     textos_js = json.dumps(
         {
             "al_aire": t["estado_al_aire"],

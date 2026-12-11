@@ -32,6 +32,7 @@ Testing manual sin esperar 24hs reales: POST /api/v1/stream/schedule/force
 una hora puntual (?hora=10) para poder probar los 6 bloques uno detrás del
 otro en un rato.
 """
+
 from __future__ import annotations
 
 import asyncio
@@ -119,9 +120,7 @@ def _videos_con_prefijo(*prefijos: str) -> list[str]:
     cortaría la emisión al llegarle el turno). Orden: por prefijo (en el orden
     dado, ej. facultad por facultad) y dentro de cada uno alfabético, estable
     entre reloads."""
-    archivos = [
-        p.name for p in settings.media_dir.iterdir() if p.is_file() and p.suffix.lower() in EXTENSIONES_VIDEO
-    ]
+    archivos = [p.name for p in settings.media_dir.iterdir() if p.is_file() and p.suffix.lower() in EXTENSIONES_VIDEO]
     return [n for prefijo in prefijos for n in sorted(a for a in archivos if a.startswith(prefijo))]
 
 
@@ -185,10 +184,7 @@ class SchedulerBloques:
 
     def _aplicar(self, bloque: Bloque) -> str:
         clips = _clips_para(bloque)
-        logger.info(
-            f"Cambio de bloque: «{bloque.nombre}» ({len(clips)} clip(s)) — "
-            f"reescribiendo playlist."
-        )
+        logger.info(f"Cambio de bloque: «{bloque.nombre}» ({len(clips)} clip(s)) — reescribiendo playlist.")
         escribir_playlist(clips)
         self._bloque_actual = bloque.nombre
         detail = f"Playlist actualizada al bloque «{bloque.nombre}» ({len(clips)} clip(s))."

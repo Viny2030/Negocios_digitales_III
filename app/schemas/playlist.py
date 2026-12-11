@@ -1,4 +1,5 @@
 """schemas/playlist.py — Modelos Pydantic para la gestión de la playlist."""
+
 from __future__ import annotations
 
 from pydantic import BaseModel

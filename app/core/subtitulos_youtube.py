@@ -20,6 +20,7 @@ con la hora en UTC. VERIFICAR contra un evento real antes de confiar en esto
 Requisitos del lado de YouTube: evento en latencia "Normal" y una sola pista
 de subtítulos por transmisión (por eso YOUTUBE_CAPTIONS_IDIOMA elige una).
 """
+
 from __future__ import annotations
 
 import asyncio

@@ -25,6 +25,7 @@ salida de --contexto antes de --generar.
 X-Admin-Token si la variable de entorno ADMIN_TOKEN está seteada. Reemplaza a
 cargar_bloques.ps1 y compañía, que usaban los nombres de la grilla anterior.
 """
+
 from __future__ import annotations
 
 import json
@@ -142,7 +143,9 @@ def estado() -> None:
     for clave, f in FACULTADES.items():
         print(f"\n{f.nombre} ({f.prefijo}*)")
         for p in (x for x in PROGRAMAS if x.facultad == clave):
-            subs = "+".join(i for i in ("es", "en") if ruta_subtitulos(p.nombre_archivo, i).exists()) or "sin subtítulos"
+            subs = (
+                "+".join(i for i in ("es", "en") if ruta_subtitulos(p.nombre_archivo, i).exists()) or "sin subtítulos"
+            )
             print(f"  {'OK ' if tiene_clip(p) else '-- '} {p.nivel:8} {p.nombre}  [{subs}]")
     faltan = sum(not tiene_clip(p) for p in PROGRAMAS)
     print(f"\n{len(PROGRAMAS) - faltan}/{len(PROGRAMAS)} carreras con clip. Faltan {faltan}.")
@@ -182,7 +185,10 @@ def rehacer_viejos() -> int:
         tmp = clip.with_name(f"{nuevo}.rehecho.tmp.mp4")
         try:
             armar_clip_narrado(
-                clip, tmp, imagen_fondo=Path(p.placa), rotulo=p.nombre,
+                clip,
+                tmp,
+                imagen_fondo=Path(p.placa),
+                rotulo=p.nombre,
                 rotulo_secundario=f"{FACULTADES[p.facultad].nombre} · {p.nivel.capitalize()} · {p.modalidad}",
             )
         except MediaValidationError as e:
@@ -228,7 +234,11 @@ def generar(
     def pendiente(p: Programa) -> bool:
         if not tiene_clip(p):
             return True
-        return rehacer_sin_subtitulos and guion_escrito(p) is not None and not ruta_subtitulos(p.nombre_archivo, "en").exists()
+        return (
+            rehacer_sin_subtitulos
+            and guion_escrito(p) is not None
+            and not ruta_subtitulos(p.nombre_archivo, "en").exists()
+        )
 
     faltantes = [p for p in PROGRAMAS if pendiente(p)][:limite]
     headers = {"X-Admin-Token": os.environ["ADMIN_TOKEN"]} if os.environ.get("ADMIN_TOKEN") else {}
@@ -282,7 +292,10 @@ def main() -> int:
         limite = int(args[args.index("--limite") + 1]) if "--limite" in args else None
         api = args[args.index("--api") + 1] if "--api" in args else "http://127.0.0.1:8000"
         return generar(
-            api, limite, mostrar_solo="--generar" not in args, sin_ia="--sin-ia" in args,
+            api,
+            limite,
+            mostrar_solo="--generar" not in args,
+            sin_ia="--sin-ia" in args,
             rehacer_sin_subtitulos="--sin-subtitulos" in args,
         )
     estado()

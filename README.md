@@ -90,6 +90,7 @@ a un servidor RTMP local (ej. `mediamtx`) en vez de a YouTube.
    ```python
    from pathlib import Path
    from app.services.media_service import normalizar_clip
+
    normalizar_clip(Path("media/videos/original.mp4"), Path("media/videos/original_norm.mp4"))
    ```
 3. Agregarlo a la playlist: `POST /api/v1/playlist` con

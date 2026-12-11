@@ -13,6 +13,9 @@ jobs:
   # Docker Hub (y Railway no recibe una imagen rota).
   test:
     runs-on: ubuntu-latest
+    # Normalmente tarda menos de 1 min. Sin tope, un apt-get colgado dejaba el
+    # job abierto hasta el límite de GitHub (6 h) sin publicar la imagen.
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

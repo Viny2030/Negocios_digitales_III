@@ -33,3 +33,6 @@ mediamtx.zip
 # Cachés de herramientas de desarrollo
 .pytest_cache/
 .ruff_cache/
+
+# Volcados de contexto para LLMs (repomix): no se versionan.
+repomix-*.xml

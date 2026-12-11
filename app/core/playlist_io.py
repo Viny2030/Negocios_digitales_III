@@ -30,9 +30,15 @@ que arranque.
 from __future__ import annotations
 
 import os
+import threading
 from pathlib import Path
 
 from app.config import settings
+
+# El scheduler escribe desde un hilo (asyncio.to_thread) y la API desde el
+# threadpool de FastAPI: sin lock, dos escrituras simultáneas compartían el
+# mismo playlist.tmp y podían dejar una playlist mezclada o fallar el replace.
+_LOCK_ESCRITURA = threading.Lock()
 
 
 def ruta_para_ffmpeg(nombre: str) -> str:
@@ -73,5 +79,6 @@ def escribir_playlist(nombres: list[str]) -> None:
     dados (en ese orden)."""
     contenido = "\n".join(f"file '{ruta_para_ffmpeg(n)}'" for n in nombres) + ("\n" if nombres else "")
     tmp = settings.playlist_path.with_suffix(".tmp")
-    tmp.write_text(contenido, encoding="utf-8")
-    os.replace(tmp, settings.playlist_path)  # atómico en el mismo filesystem
+    with _LOCK_ESCRITURA:
+        tmp.write_text(contenido, encoding="utf-8")
+        os.replace(tmp, settings.playlist_path)  # atómico en el mismo filesystem

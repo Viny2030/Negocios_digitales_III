@@ -121,6 +121,11 @@ def crear_clip(body: ClipRequest) -> ClipResponse:
         except ValueError as e:
             raise HTTPException(status_code=400, detail=str(e)) from e
 
+    if body.guion is None and body.guion_en is not None:
+        # Sin el guion no hay cómo alinear guion_en con las oraciones que va a
+        # escribir el LLM: generar_srt terminaba en un 500 DESPUÉS de gastar
+        # crédito y dejar el wav y el mp4 armados.
+        raise HTTPException(status_code=422, detail="guion_en requiere guion (la traducción es de ese texto)")
     if body.guion is not None and body.guion_en is not None:
         n = len(dividir_oraciones(body.guion))
         if len(body.guion_en) != n:

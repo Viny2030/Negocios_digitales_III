@@ -17,6 +17,7 @@ líneas de 42 caracteres por subtítulo. Una oración más larga se parte en
 varios subtítulos seguidos, repartiendo su tiempo según la cantidad de
 caracteres de cada parte.
 """
+
 from __future__ import annotations
 
 import re

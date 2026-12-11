@@ -107,8 +107,13 @@ def test_clip_con_movimiento_y_rotulo_dura_lo_mismo_que_la_voz(media_tmp):
     )
     destino = media_tmp / "videos" / "rotulo_prueba.mp4"
     try:
-        armar_clip_narrado(audio, destino, imagen_fondo=placa, rotulo="Licenciatura en Psicología: 100% práctica",
-                           rotulo_secundario="Facultad de Ciencias Humanas · Grado · presencial")
+        armar_clip_narrado(
+            audio,
+            destino,
+            imagen_fondo=placa,
+            rotulo="Licenciatura en Psicología: 100% práctica",
+            rotulo_secundario="Facultad de Ciencias Humanas · Grado · presencial",
+        )
         info = probar_clip(destino)
         assert info["resolucion"] == "1920x1080"
         assert abs(info["duracion_seg"] - 1.5) < 0.1
@@ -123,8 +128,13 @@ def test_clip_con_guion_escrito_no_llama_al_llm(monkeypatch, media_tmp):
     monkeypatch.setattr(ai_generator, "armar_clip_narrado", lambda *a, **k: None)
     r = client.post(
         "/api/v1/ai/clip",
-        json={"tema": "t", "nombre_archivo": "escrito", "agregar_a_playlist": False,
-              "guion": "Hola. Chau.", "guion_en": ["Hi.", "Bye."]},
+        json={
+            "tema": "t",
+            "nombre_archivo": "escrito",
+            "agregar_a_playlist": False,
+            "guion": "Hola. Chau.",
+            "guion_en": ["Hi.", "Bye."],
+        },
     )
     assert r.status_code == 200, r.text
     assert "Bye." in open(r.json()["subtitulos"]["en"], encoding="utf-8").read()

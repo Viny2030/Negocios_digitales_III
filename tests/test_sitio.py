@@ -120,7 +120,9 @@ def test_con_canal_valido_incrusta_el_vivo(monkeypatch):
     assert f"youtube-nocookie.com/embed/live_stream?channel={CANAL}" in html
 
 
-@pytest.mark.parametrize("malo", ['UCx"><script>alert(1)</script>', "UC123", "https://youtube.com/@umsa", "UC" + "a" * 23])
+@pytest.mark.parametrize(
+    "malo", ['UCx"><script>alert(1)</script>', "UC123", "https://youtube.com/@umsa", "UC" + "a" * 23]
+)
 def test_canal_invalido_no_se_inyecta(monkeypatch, malo):
     monkeypatch.setattr(settings, "youtube_channel_id", malo)
     html = client.get("/").text

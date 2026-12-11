@@ -17,6 +17,7 @@ arranque del streamer): lo recodifica al perfil fijo definido acá abajo.
 Sí consume CPU en ese momento puntual — pero es un costo de ingesta, no
 de la emisión 24/7 continua, que es la que hay que mantener barata.
 """
+
 from __future__ import annotations
 
 import json
@@ -28,6 +29,7 @@ from pathlib import Path
 from app.config import settings
 
 logger = logging.getLogger("media_service")
+
 
 # Perfil técnico fijo al que se normaliza todo clip antes de sumarlo a la
 # playlist. 1080p30 coincide con lo que ya asume el documento de costos
@@ -63,6 +65,7 @@ def _perfil_video(escalar: bool = True) -> list[str]:
         if escalar
         else []
     )
+    # fmt: off
     return [
         "-c:v", "libx264", "-profile:v", "high", "-pix_fmt", "yuv420p",
         "-r", "30",
@@ -71,6 +74,9 @@ def _perfil_video(escalar: bool = True) -> list[str]:
         "-x264-params", "nal-hrd=cbr",
         "-g", "60", "-keyint_min", "60", "-sc_threshold", "0", "-flags", "+cgop",  # keyframe cada 2 s a 30 fps, GOP cerrado
     ]
+    # fmt: on
+
+
 # FIX 2026-09-04: sin "-pix_fmt yuv420p" explícito, libx264 puede terminar
 # heredando el espacio de color del origen (ej. rgb24 o 4:4:4) y el perfil
 # "high" rechaza eso de entrada ("high profile doesn't support 4:4:4") —
@@ -91,12 +97,14 @@ class MediaValidationError(Exception):
 def probar_clip(path: Path) -> dict:
     """Corre ffprobe y devuelve duración, códec de video/audio y resolución.
     Lanza MediaValidationError si el archivo no es un media válido."""
+    # fmt: off
     comando = [
         settings.ffprobe_bin, "-v", "error",
         "-print_format", "json",
         "-show_format", "-show_streams",
         str(path),
     ]
+    # fmt: on
     resultado = subprocess.run(comando, capture_output=True, text=True)
     if resultado.returncode != 0:
         raise MediaValidationError(f"ffprobe falló para {path.name}: {resultado.stderr.strip()}")
@@ -136,10 +144,12 @@ def _ruta_filtro(ruta: Path | str) -> str:
 
 
 def _duracion_audio(ruta: Path) -> float:
+    # fmt: off
     r = subprocess.run(
         [settings.ffprobe_bin, "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(ruta)],
         capture_output=True, text=True,
     )
+    # fmt: on
     try:
         return float(r.stdout.strip())
     except ValueError as e:
@@ -157,11 +167,13 @@ def _componer_placa(imagen: Path, destino: Path) -> None:
         "[b]scale=1920:1080:force_original_aspect_ratio=decrease,setsar=1[frente];"
         "[fondo][frente]overlay=(W-w)/2:(H-h)/2"
     )
+    # fmt: off
     r = subprocess.run(
         [settings.ffmpeg_bin, "-v", "error", "-y", "-i", str(imagen), "-filter_complex", filtro,
          "-frames:v", "1", str(destino)],
         capture_output=True, text=True,
     )
+    # fmt: on
     if r.returncode != 0:
         raise MediaValidationError(f"ffmpeg no pudo componer la placa {imagen.name}: {r.stderr[-500:]}")
 
@@ -240,8 +252,7 @@ def armar_clip_narrado(
         # Zoom suave 1 → 1,08 → 1 cada CICLO_ZOOM_SEG; ancho par para libx264.
         ciclo = CICLO_ZOOM_SEG * 30
         filtro = (
-            f"scale=w='trunc(1920*(1+0.04*(1-cos(2*PI*n/{ciclo})))/2)*2':h=-2:eval=frame:flags=bicubic,"
-            "crop=1920:1080"
+            f"scale=w='trunc(1920*(1+0.04*(1-cos(2*PI*n/{ciclo})))/2)*2':h=-2:eval=frame:flags=bicubic,crop=1920:1080"
         )
     else:
         entrada_video = ["-f", "lavfi", "-i", f"color=c={color_fondo}:s=1920x1080:r=30"]
@@ -253,6 +264,7 @@ def armar_clip_narrado(
         if filtro_rotulo:
             filtro += "," + filtro_rotulo
 
+    # fmt: off
     comando = [
         settings.ffmpeg_bin, "-y",
         *entrada_video,
@@ -263,6 +275,7 @@ def armar_clip_narrado(
         "-t", f"{duracion:.3f}",
         str(destino),
     ]
+    # fmt: on
     logger.info(
         f"Armando clip narrado {destino.name} ({duracion:.1f} s, "
         f"fondo={'imagen ' + imagen_fondo.name if imagen_fondo else color_fondo})"
@@ -285,11 +298,13 @@ def normalizar_clip(origen: Path, destino: Path) -> Path:
         return destino
 
     destino.parent.mkdir(parents=True, exist_ok=True)
+    # fmt: off
     comando = [
         settings.ffmpeg_bin, "-y", "-i", str(origen),
         *_perfil_video(), *PERFIL_AUDIO,
         str(destino),
     ]
+    # fmt: on
     logger.info(f"Normalizando {origen.name} → {destino.name}")
     resultado = subprocess.run(comando, capture_output=True, text=True)
     if resultado.returncode != 0:

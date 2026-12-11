@@ -19,6 +19,7 @@ Se vio en la práctica: /ai/clip generó bien un video en media/videos/, se
 agregó a la playlist, pero al llegarle el turno en el loop FFmpeg no lo
 encontraba y el stream se cortaba ("EN DIRECTO" pero sin datos en YouTube).
 """
+
 from __future__ import annotations
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -59,7 +60,7 @@ def agregar(body: AddClipRequest) -> PlaylistResponse:
         raise HTTPException(
             status_code=404,
             detail=f"{body.filename} no existe en {settings.media_dir} — copialo ahí primero "
-                    f"(idealmente ya normalizado, ver services/media_service.normalizar_clip).",
+            f"(idealmente ya normalizado, ver services/media_service.normalizar_clip).",
         )
     nombres = leer_playlist()
     if body.filename in nombres:
@@ -80,8 +81,8 @@ def reordenar(body: ReorderRequest) -> PlaylistResponse:
         raise HTTPException(
             status_code=400,
             detail="El nuevo orden tiene que contener EXACTAMENTE los mismos archivos que la "
-                    "playlist actual (ni de más ni de menos) — usá POST /playlist para agregar "
-                    "o DELETE /playlist/{filename} para sacar, y después reordená.",
+            "playlist actual (ni de más ni de menos) — usá POST /playlist para agregar "
+            "o DELETE /playlist/{filename} para sacar, y después reordená.",
         )
     escribir_playlist(body.orden)
     return listar()

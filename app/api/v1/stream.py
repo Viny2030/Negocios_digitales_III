@@ -1,5 +1,6 @@
 """api/v1/stream.py — Control del stream: start, stop, status, reload, y el
 selector automático de bloque horario (ver core/scheduler.py)."""
+
 from __future__ import annotations
 
 from typing import Literal

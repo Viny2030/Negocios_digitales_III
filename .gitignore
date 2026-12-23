@@ -17,6 +17,7 @@ media/audio/*
 # clip de prueba suelto en media/ que no usa ningún bloque.
 media/playlist.txt
 media/playlist.tmp
+media/playlist.emision.txt
 media/clip_prueba.mp4
 
 # Modelo de voz Piper (.onnx, ~100MB+): se hornea en la imagen Docker (ver

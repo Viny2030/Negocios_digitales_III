@@ -43,7 +43,7 @@ from zoneinfo import ZoneInfo
 
 from app.config import settings
 from app.core.catalogo import FACULTADES
-from app.core.playlist_io import escribir_playlist
+from app.core.playlist_io import escribir_playlist, leer_playlist
 from app.core.streamer import streamer
 
 logger = logging.getLogger("scheduler")
@@ -171,16 +171,24 @@ class SchedulerBloques:
 
     async def _ciclo(self) -> None:
         while not self._detener.is_set():
-            bloque = bloque_actual()
-            if bloque.nombre != self._bloque_actual:
-                # En un hilo aparte: reload() hace stop() de ffmpeg, que puede
-                # esperar hasta 10 s; corrido directo en el loop de asyncio
-                # congelaba TODA la API (incluido el healthcheck) mientras tanto.
-                await asyncio.to_thread(self._aplicar, bloque)
+            try:
+                bloque = bloque_actual()
+                if self._hay_que_aplicar(bloque):
+                    # En un hilo aparte: reload() hace stop() de ffmpeg, que puede
+                    # esperar hasta 10 s; corrido directo en el loop de asyncio
+                    # congelaba TODA la API (incluido el healthcheck) mientras tanto.
+                    await asyncio.to_thread(self._aplicar, bloque)
+            except Exception:  # noqa: BLE001 — la tarea no puede morir: se reintenta en el próximo chequeo
+                logger.exception("No se pudo aplicar el bloque horario")
             try:
                 await asyncio.wait_for(self._detener.wait(), timeout=INTERVALO_CHEQUEO_SEG)
             except TimeoutError:
                 pass  # es el chequeo normal cada INTERVALO_CHEQUEO_SEG, no un error
+
+    def _hay_que_aplicar(self, bloque: Bloque) -> bool:
+        # Con la playlist vacía no se espera al cambio de bloque: en cuanto haya
+        # un clip se arma y sale al aire.
+        return bloque.nombre != self._bloque_actual or not leer_playlist()
 
     def _aplicar(self, bloque: Bloque) -> str:
         clips = _clips_para(bloque)
@@ -188,7 +196,10 @@ class SchedulerBloques:
         escribir_playlist(clips)
         self._bloque_actual = bloque.nombre
         detail = f"Playlist actualizada al bloque «{bloque.nombre}» ({len(clips)} clip(s))."
-        if streamer.status()["running"]:
+        emision = streamer.emision_actual() if hasattr(streamer, "emision_actual") else None
+        if emision and clips and emision[0] == clips:
+            detail += " Misma lista que la que está al aire: no hace falta recargar."
+        elif streamer.status()["running"]:
             try:
                 streamer.reload()
                 detail += " Streamer recargado."

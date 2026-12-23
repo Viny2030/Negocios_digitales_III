@@ -249,7 +249,7 @@ a `POST /stream/start` a mano. Se activa solo (`WATCHDOG_ENABLED=true`
 default) y chequea cada `WATCHDOG_CHECK_INTERVAL_SEG` (15s default).
 
 Tiene un techo de reintentos por ventana de tiempo
-(`WATCHDOG_MAX_REINTENTOS=5` cada `WATCHDOG_VENTANA_SEG=600` por default)
+(`WATCHDOG_MAX_REINTENTOS=5` cada `WATCHDOG_VENTANA_SEG=120` por default)
 para no quedar en un loop infinito si `ffmpeg` sigue muriendo (ej.
 `RTMP_STREAM_KEY` inválida, un corte de red largo, un bloque sin clips) —
 pasado el techo, **pausa** los reintentos y loguea `CRITICAL`; cuando
@@ -262,7 +262,18 @@ scheduler vuelve a levantar la emisión si estaba caída. Ver estado en
 No reemplaza `reload()` (cambio de bloque horario del scheduler): eso es
 un reinicio intencional; el watchdog solo actúa ante una caída inesperada.
 
+También reinicia un `ffmpeg` que sigue vivo pero no avanza durante
+`WATCHDOG_SIN_AVANCE_SEG` (30 s), por ejemplo con la red trabada. Para una
+alarma externa: `GET /api/v1/stream/salud` responde 503 si el canal debería
+estar al aire y no está (no mira el estado en YouTube).
+
 ## Producción, zona horaria y seguridad
+
+- En producción no se publican `/docs`, `/redoc` ni `/openapi.json`.
+- Con el scheduler activo, `/ai/clip` agrega el clip a la playlist solo si es
+  de la franja que está al aire; si no, `en_playlist` da `false` y entra cuando
+  llegue su bloque.
+- `color_fondo` acepta solo un nombre de color o un hexadecimal.
 
 - **Modo producción automático en Railway** (`APP_ENV=production`, se
   detecta por la variable `RAILWAY_ENVIRONMENT_NAME` que inyecta Railway):

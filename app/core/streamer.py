@@ -29,6 +29,7 @@ from __future__ import annotations
 import logging
 import subprocess
 import threading
+import time
 from collections import deque
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
@@ -63,6 +64,11 @@ class _EstadoStreamer:
     # vez): con esto y started_at se calcula qué se está emitiendo ahora (ver
     # core/al_aire.py), aunque playlist.txt cambie después en disco.
     playlist: list[str] = field(default_factory=list)
+    # Último avance que informó ffmpeg (-progress): sin esto, un ffmpeg trabado
+    # contra la red seguía "corriendo" sin publicar nada y nadie lo notaba.
+    avance: str = ""
+    avanzo_en: float = field(default_factory=time.monotonic)
+    parada_intencional: bool = False
 
 
 class FFmpegStreamer:
@@ -106,18 +112,41 @@ class FFmpegStreamer:
             # avisos y errores, que es lo que sirve para diagnosticar.
             "-nostats",
             "-loglevel", "warning",
+            "-progress", "pipe:1",  # avance por stdout (ver _leer_progreso)
             "-re",  # respeta el framerate original en vez de leer el archivo lo más rápido posible
             "-stream_loop", "-1",  # repite la playlist entera indefinidamente
             "-f", "concat",
             "-safe", "0",
-            "-i", str(settings.playlist_path),
+            "-i", str(self._playlist_emision()),
             "-c", "copy",  # sin recodificar — ver docstring del módulo
             "-f", "flv",
             destino,
         ]
         # fmt: on
 
-    def _leer_stderr(self, proceso: subprocess.Popen) -> None:
+    @staticmethod
+    def _playlist_emision():
+        """ffmpeg lee una COPIA de playlist.txt: en Windows no se puede reemplazar
+        un archivo abierto, y el cambio de bloque fallaba con PermissionError."""
+        return settings.playlist_path.with_name(f"{settings.playlist_path.stem}.emision.txt")
+
+    def _registrar_progreso(self, estado: _EstadoStreamer, linea: str) -> None:
+        if linea.startswith("out_time_us=") and linea != estado.avance:
+            estado.avance, estado.avanzo_en = linea, time.monotonic()
+
+    def _leer_progreso(self, proceso: subprocess.Popen, estado: _EstadoStreamer) -> None:
+        for linea in proceso.stdout:
+            self._registrar_progreso(estado, linea.decode("ascii", errors="replace").strip())
+
+    def segundos_sin_avance(self) -> float:
+        """Cuánto hace que ffmpeg no informa avance (0 si no está corriendo)."""
+        with self._lock:
+            proceso = self._estado.proceso
+            if proceso is None or proceso.poll() is not None:
+                return 0.0
+            return time.monotonic() - self._estado.avanzo_en
+
+    def _leer_stderr(self, proceso: subprocess.Popen, estado: _EstadoStreamer) -> None:
         """FFmpeg escribe su progreso y errores en stderr. Hay que drenarlo en
         un hilo aparte: si nadie lee ese pipe y se llena el buffer del SO,
         ffmpeg se cuelga esperando que alguien lo vacíe."""
@@ -125,18 +154,21 @@ class FFmpegStreamer:
         for linea in proceso.stderr:
             texto = ocultar_clave(linea.decode("utf-8", errors="replace").rstrip())
             if texto:
-                self._estado.log_lines.append(texto)
+                estado.log_lines.append(texto)
                 logger.warning(f"ffmpeg: {texto}")
         proceso.wait()
         with self._lock:
-            self._estado.return_code = proceso.returncode
-            if proceso.returncode != 0:
+            estado.return_code = proceso.returncode
+            if proceso.returncode != 0 and not estado.parada_intencional:
                 logger.error(f"ffmpeg terminó con código {proceso.returncode} — ver last_log_lines en /status")
 
     def start(self) -> None:
         with self._ciclo_vida, self._lock:
             if self._estado.proceso is not None and self._estado.proceso.poll() is None:
                 raise RuntimeError("El streamer ya está corriendo — llamá a /stop o /reload primero.")
+            # Se anota ANTES de validar: si falta contenido o algo falla, el
+            # watchdog y el scheduler siguen intentando en vez de darlo por parado.
+            self._debe_estar_corriendo = True
             comando = self._comando_ffmpeg()
             playlist = leer_playlist()
             if not playlist:
@@ -145,14 +177,15 @@ class FFmpegStreamer:
                     "Cargá clips (POST /api/v1/playlist o /ai/clip) o revisá el bloque horario actual."
                 )
             logger.info(f"Arrancando ffmpeg: {ocultar_clave(' '.join(comando))}")
+            self._playlist_emision().write_bytes(settings.playlist_path.read_bytes())
             proceso = subprocess.Popen(
                 comando,
-                stdout=subprocess.DEVNULL,
+                stdout=subprocess.PIPE,
                 stderr=subprocess.PIPE,
             )
             self._estado = _EstadoStreamer(proceso=proceso, started_at=datetime.now(UTC), playlist=playlist)
-            self._debe_estar_corriendo = True
-            self._reader_thread = threading.Thread(target=self._leer_stderr, args=(proceso,), daemon=True)
+            threading.Thread(target=self._leer_progreso, args=(proceso, self._estado), daemon=True).start()
+            self._reader_thread = threading.Thread(target=self._leer_stderr, args=(proceso, self._estado), daemon=True)
             self._reader_thread.start()
 
     def stop(self, timeout: float = 10.0) -> None:
@@ -162,6 +195,7 @@ class FFmpegStreamer:
                 self._debe_estar_corriendo = False  # parada intencional — el watchdog no debe reiniciarlo
             if proceso is None or proceso.poll() is not None:
                 return  # ya estaba parado, no es un error
+            self._estado.parada_intencional = True
             proceso.terminate()  # SIGTERM — le da tiempo a ffmpeg a cerrar el stream prolijo
             try:
                 proceso.wait(timeout=timeout)

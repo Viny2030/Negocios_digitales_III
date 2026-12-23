@@ -28,7 +28,7 @@ from app.config import settings
 from app.core.auth import verificar_admin_token
 from app.core.playlist_io import escribir_playlist, leer_playlist
 from app.schemas.playlist import AddClipRequest, ClipItem, PlaylistResponse, ReorderRequest
-from app.services.media_service import MediaValidationError, probar_clip
+from app.services.media_service import MediaValidationError, probar_clip_cacheado
 
 router = APIRouter(prefix="/playlist", tags=["playlist"])
 
@@ -41,7 +41,7 @@ def listar() -> PlaylistResponse:
         info = {}
         if path.exists():
             try:
-                probado = probar_clip(path)
+                probado = probar_clip_cacheado(path)
                 info = {
                     "duration_seconds": probado["duracion_seg"],
                     "codec": probado["codec_video"],

@@ -5,8 +5,9 @@ from __future__ import annotations
 
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Response
 
+from app.config import settings
 from app.core.al_aire import subtitulos_al_aire
 from app.core.auth import verificar_admin_token
 from app.core.scheduler import bloque_actual, scheduler
@@ -22,11 +23,23 @@ def status() -> StatusResponse:
     return StatusResponse(**streamer.status())
 
 
+@router.get("/salud")
+def salud(response: Response) -> dict:
+    """Para una alarma externa: 503 si el canal debería estar al aire y no está
+    (ffmpeg caído o trabado). Parado a propósito responde 200. No mira YouTube."""
+    ok = not streamer.debe_estar_corriendo() or (
+        streamer.status()["running"] and streamer.segundos_sin_avance() <= settings.watchdog_sin_avance_seg
+    )
+    if not ok:
+        response.status_code = 503
+    return {"ok": ok}
+
+
 @router.post("/start", response_model=ActionResult, dependencies=[Depends(verificar_admin_token)])
 def start() -> ActionResult:
     try:
         streamer.start()
-    except RuntimeError as e:
+    except (OSError, RuntimeError) as e:
         raise HTTPException(status_code=409, detail=str(e)) from e
     watchdog.resetear()  # arranque manual = empezar de cero con los reintentos automáticos
     return ActionResult(ok=True, detail="Streamer arrancado")
@@ -44,7 +57,7 @@ def reload() -> ActionResult:
     segundos — ver la limitación documentada en core/streamer.py."""
     try:
         streamer.reload()
-    except RuntimeError as e:
+    except (OSError, RuntimeError) as e:
         raise HTTPException(status_code=409, detail=str(e)) from e
     return ActionResult(ok=True, detail="Streamer reiniciado — playlist releída")
 

@@ -22,8 +22,10 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 import subprocess
 import textwrap
+from functools import lru_cache
 from pathlib import Path
 
 from app.config import settings
@@ -94,6 +96,19 @@ class MediaValidationError(Exception):
     pass
 
 
+def _codificar(comando: list[str], destino: Path) -> subprocess.CompletedProcess:
+    """Corre ffmpeg escribiendo a un archivo temporal (que no termina en .mp4, así
+    el scheduler no lo programa) y lo renombra a `destino` solo si salió bien."""
+    parcial = destino.with_name(f".{destino.name}.parcial")
+    try:
+        resultado = subprocess.run([*comando, "-f", "mp4", str(parcial)], capture_output=True, text=True)
+        if resultado.returncode == 0:
+            os.replace(parcial, destino)
+    finally:
+        parcial.unlink(missing_ok=True)
+    return resultado
+
+
 def probar_clip(path: Path) -> dict:
     """Corre ffprobe y devuelve duración, códec de video/audio y resolución.
     Lanza MediaValidationError si el archivo no es un media válido."""
@@ -121,6 +136,16 @@ def probar_clip(path: Path) -> dict:
         "codec_audio": audio.get("codec_name") if audio else None,
         "resolucion": f"{video.get('width')}x{video.get('height')}",
     }
+
+
+@lru_cache(maxsize=512)
+def _probar_cacheado(path: Path, mtime_ns: int) -> dict:
+    return probar_clip(path)
+
+
+def probar_clip_cacheado(path: Path) -> dict:
+    """probar_clip() una sola vez por archivo (y de nuevo si cambia)."""
+    return _probar_cacheado(path, path.stat().st_mtime_ns)
 
 
 _FUENTES_CANDIDATAS = [
@@ -273,7 +298,6 @@ def armar_clip_narrado(
         "-map", "[v]", "-map", "1:a",
         *_perfil_video(escalar=False), *PERFIL_AUDIO,
         "-t", f"{duracion:.3f}",
-        str(destino),
     ]
     # fmt: on
     logger.info(
@@ -281,7 +305,7 @@ def armar_clip_narrado(
         f"fondo={'imagen ' + imagen_fondo.name if imagen_fondo else color_fondo})"
     )
     try:
-        resultado = subprocess.run(comando, capture_output=True, text=True)
+        resultado = _codificar(comando, destino)
     finally:
         for t in temporales:
             t.unlink(missing_ok=True)
@@ -302,11 +326,10 @@ def normalizar_clip(origen: Path, destino: Path) -> Path:
     comando = [
         settings.ffmpeg_bin, "-y", "-i", str(origen),
         *_perfil_video(), *PERFIL_AUDIO,
-        str(destino),
     ]
     # fmt: on
     logger.info(f"Normalizando {origen.name} → {destino.name}")
-    resultado = subprocess.run(comando, capture_output=True, text=True)
+    resultado = _codificar(comando, destino)
     if resultado.returncode != 0:
         raise MediaValidationError(f"ffmpeg no pudo normalizar {origen.name}: {resultado.stderr[-800:]}")
     return destino

@@ -24,6 +24,7 @@ from app.api.v1.playlist import agregar
 from app.config import settings
 from app.core.auth import verificar_admin_token
 from app.core.rutas import NombreArchivo, resolver_imagen_fondo
+from app.core.scheduler import Bloque, _clips_para, bloque_actual
 from app.schemas.playlist import AddClipRequest
 from app.services.ai_service import (
     ServicioIAError,
@@ -65,7 +66,9 @@ class ClipRequest(BaseModel):
     nombre_archivo: NombreArchivo  # sin extensión — nombre base para el .wav y el .mp4 resultantes
     voice_id: NombreArchivo | None = None  # modelo de voz Piper para este bloque (ver plan de contenido)
     imagen_fondo: str | None = None  # ruta a una placa dentro de media/ (ej. media/placas/umsa_fondo.png)
-    color_fondo: str = "black"  # se usa solo si no se pasa imagen_fondo
+    # Solo un nombre de color o un hexadecimal: este texto va dentro de un
+    # filtro de ffmpeg y cualquier otra cosa permitía agregar filtros.
+    color_fondo: str = Field(default="black", pattern=r"^([A-Za-z]{1,30}|(#|0x)[0-9A-Fa-f]{6})$")
     # Franja inferior del video (ej. "Licenciatura en Psicología" / "Facultad
     # de Ciencias Humanas"). None = sin rótulo.
     rotulo: str | None = Field(default=None, max_length=160)
@@ -90,6 +93,16 @@ class ClipResponse(BaseModel):
     ruta_video: str
     subtitulos: dict[str, str] = {}  # idioma → ruta del .srt
     en_playlist: bool
+
+
+def bloque_en_emision() -> Bloque:
+    return bloque_actual()
+
+
+def _corresponde_al_bloque(nombre: str) -> bool:
+    """Con el scheduler activo, un clip entra a la playlist solo si es de la
+    franja que está al aire (o del respaldo que la está cubriendo)."""
+    return not settings.scheduler_enabled or nombre in _clips_para(bloque_en_emision())
 
 
 @router.post("/guion", response_model=GuionResponse)
@@ -169,7 +182,7 @@ def crear_clip(body: ClipRequest) -> ClipResponse:
     }
 
     en_playlist = False
-    if body.agregar_a_playlist:
+    if body.agregar_a_playlist and _corresponde_al_bloque(ruta_video.name):
         try:
             agregar(AddClipRequest(filename=ruta_video.name))
             en_playlist = True

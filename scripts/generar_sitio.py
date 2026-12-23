@@ -65,7 +65,7 @@ ARISTAS_FUNC = [
 ]
 TEXTOS_FUNC = {
     "es": {
-        "op": ("Operador", ["Swagger o scripts .ps1"]),
+        "op": ("Operador", ["Swagger o scripts Python"]),
         "llm": ("Anthropic u OpenAI", ["redactan el guion"]),
         "piper": ("Piper", ["voz sintetizada local"]),
         "placas": ("Placas institucionales", ["media/placas"]),
@@ -82,7 +82,7 @@ TEXTOS_FUNC = {
         "web": ("Esta página", ["video, manual y grafos"]),
     },
     "en": {
-        "op": ("Operator", ["Swagger or .ps1 scripts"]),
+        "op": ("Operator", ["Swagger or Python scripts"]),
         "llm": ("Anthropic or OpenAI", ["write the script"]),
         "piper": ("Piper", ["local synthesized voice"]),
         "placas": ("Institutional slides", ["media/placas"]),
@@ -349,6 +349,7 @@ TEXTOS = {
         "estado_al_aire": "Al aire",
         "estado_detenida": "Detenida",
         "estado_error": "No se pudo consultar el estado.",
+        "sin_vivo": "La emisión está detenida",
         "bloque_actual": "Bloque según la hora",
         "subs_vacio": "Acá aparecen los subtítulos de lo que se está emitiendo.",
         "manual": """
@@ -369,8 +370,8 @@ Toma clips de video ya preparados y los emite en loop con ffmpeg. La programaci�
 <h3>Cómo funciona</h3>
 <p>El <a href="#grafo-funcionamiento">grafo de funcionamiento</a> se lee de izquierda a derecha:</p>
 <ul>
-<li><strong>Fuentes:</strong> el operador (desde Swagger o con los scripts <code>.ps1</code>), el modelo de lenguaje (Anthropic, con OpenAI como respaldo), Piper para la voz, las placas institucionales y el reloj en hora argentina.</li>
-<li><strong>Procesos:</strong> <code>POST /ai/clip</code> encadena guion, voz y video. El scheduler revisa cada minuto qué bloque corresponde y reescribe la playlist. El streamer es ffmpeg emitiendo sin recodificar, y el watchdog lo reinicia si se cae solo.</li>
+<li><strong>Fuentes:</strong> el operador (desde Swagger o con los scripts de Python), el modelo de lenguaje (Anthropic, con OpenAI como respaldo), Piper para la voz, las placas institucionales y el reloj en hora argentina.</li>
+<li><strong>Procesos:</strong> <code>POST /ai/clip</code> encadena guion, voz y video. El scheduler revisa cada minuto qué bloque corresponde y reescribe la playlist. El streamer es ffmpeg emitiendo sin recodificar, y el watchdog lo reinicia si se cae solo o deja de avanzar.</li>
 <li><strong>Datos guardados:</strong> las voces en <code>media/audio</code>, los clips en <code>media/videos</code> y la lista de lo que se emite en <code>playlist.txt</code>.</li>
 <li><strong>Lo que publica:</strong> la señal de YouTube Live, la API de estado y esta página.</li>
 </ul>
@@ -383,7 +384,7 @@ Toma clips de video ya preparados y los emite en loop con ffmpeg. La programaci�
 <li><strong>Con IA:</strong> <code>python scripts/cargar_carreras.py</code> genera los clips de las carreras que todavía no tienen video, a partir de la ficha oficial de cada una. Para un clip suelto: <code>POST /api/v1/ai/clip</code> con un tema, un <code>nombre_archivo</code> que empiece con el prefijo de la facultad (por ejemplo <code>hum_grado_psicologia</code>) y, si querés, una placa de <code>media/placas</code>.</li>
 <li><strong>Un video propio:</strong> copiarlo a <code>media/videos</code> con el prefijo del bloque, ya normalizado a 1080p30 H.264/AAC. El scheduler lo toma en el próximo cambio de bloque.</li>
 </ol>
-<p>La documentación técnica de cada endpoint está en <a href="/docs">/docs</a>.</p>
+<p>En desarrollo, la documentación técnica de cada endpoint está en <a href="/docs">/docs</a> (en producción no se publica).</p>
 
 <h3>Protección</h3>
 <p>Ver esta página, el estado y la playlist es público. Arrancar o parar la emisión, tocar la playlist y generar contenido con IA exige el encabezado <code>X-Admin-Token</code>. En producción la app no arranca sin ese token, y sin modelo de lenguaje o de voz responde un error en vez de mandar al aire un guion simulado o un clip mudo.</p>
@@ -391,7 +392,7 @@ Toma clips de video ya preparados y los emite en loop con ffmpeg. La programaci�
 <h3>Limitaciones conocidas</h3>
 <ul>
 <li>Cambiar de bloque reinicia ffmpeg: la señal se corta un par de segundos.</li>
-<li>Si un bloque queda sin clips y sin respaldo, la emisión se detiene y no vuelve sola al bloque siguiente: hay que arrancarla a mano.</li>
+<li>Si no hay ningún clip, ni propio ni de respaldo, no hay nada que emitir: la emisión sale sola en cuanto se cargue uno.</li>
 <li>El modo producción se detecta solo dentro de Railway; en otro hosting hay que fijar <code>APP_ENV=production</code>.</li>
 <li>Todavía no hay subtítulos automáticos ni placas con datos en tiempo real.</li>
 </ul>
@@ -418,6 +419,7 @@ Toma clips de video ya preparados y los emite en loop con ffmpeg. La programaci�
         "estado_al_aire": "On air",
         "estado_detenida": "Stopped",
         "estado_error": "Could not check the status.",
+        "sin_vivo": "The stream is stopped",
         "bloque_actual": "Block for the current time",
         "subs_vacio": "English subtitles of what is on air appear here.",
         "manual": """
@@ -438,8 +440,8 @@ It takes prepared video clips and streams them in a loop with ffmpeg. Programmin
 <h3>How it works</h3>
 <p>The <a href="#grafo-funcionamiento">how-it-works graph</a> reads from left to right:</p>
 <ul>
-<li><strong>Sources:</strong> the operator (from Swagger or with the <code>.ps1</code> scripts), the language model (Anthropic, with OpenAI as fallback), Piper for the voice, the institutional slides and the clock in Argentina time.</li>
-<li><strong>Processes:</strong> <code>POST /ai/clip</code> chains script, voice and video. The scheduler checks every minute which block applies and rewrites the playlist. The streamer is ffmpeg streaming without re-encoding, and the watchdog restarts it if it crashes by itself.</li>
+<li><strong>Sources:</strong> the operator (from Swagger or with the Python scripts), the language model (Anthropic, with OpenAI as fallback), Piper for the voice, the institutional slides and the clock in Argentina time.</li>
+<li><strong>Processes:</strong> <code>POST /ai/clip</code> chains script, voice and video. The scheduler checks every minute which block applies and rewrites the playlist. The streamer is ffmpeg streaming without re-encoding, and the watchdog restarts it if it crashes by itself or stops making progress.</li>
 <li><strong>Stored data:</strong> voices in <code>media/audio</code>, clips in <code>media/videos</code> and the list of what is on air in <code>playlist.txt</code>.</li>
 <li><strong>What it publishes:</strong> the YouTube Live signal, the status API and this page.</li>
 </ul>
@@ -452,7 +454,7 @@ It takes prepared video clips and streams them in a loop with ffmpeg. Programmin
 <li><strong>With AI:</strong> <code>python scripts/cargar_carreras.py</code> generates the clips for programs that have no video yet, from each program's official page. For a single clip: <code>POST /api/v1/ai/clip</code> with a topic, a <code>nombre_archivo</code> starting with the school prefix (for example <code>hum_grado_psicologia</code>) and, optionally, a slide from <code>media/placas</code>.</li>
 <li><strong>Your own video:</strong> copy it to <code>media/videos</code> with the block prefix, already normalized to 1080p30 H.264/AAC. The scheduler picks it up at the next block change.</li>
 </ol>
-<p>Technical documentation for each endpoint is at <a href="/docs">/docs</a>.</p>
+<p>In development, technical documentation for each endpoint is at <a href="/docs">/docs</a> (not published in production).</p>
 
 <h3>Protection</h3>
 <p>This page, the status and the playlist are public. Starting or stopping the stream, changing the playlist and generating AI content require the <code>X-Admin-Token</code> header. In production the app does not start without that token, and without a language or voice model it returns an error instead of airing a simulated script or a silent clip.</p>
@@ -460,7 +462,7 @@ It takes prepared video clips and streams them in a loop with ffmpeg. Programmin
 <h3>Known limitations</h3>
 <ul>
 <li>Changing blocks restarts ffmpeg: the signal drops for a couple of seconds.</li>
-<li>If a block has no clips and no fallback, streaming stops and does not come back by itself on the next block: it has to be started by hand.</li>
+<li>If there are no clips at all, own or fallback, there is nothing to stream: it starts by itself as soon as one is added.</li>
 <li>Production mode is detected only inside Railway; on other hosting set <code>APP_ENV=production</code>.</li>
 <li>There are no automatic subtitles or live-data slides yet.</li>
 </ul>
@@ -503,6 +505,7 @@ code { font-size:.9em; background:var(--tarjeta); border:1px solid var(--borde);
 @media (max-width: 760px) { .vivo { grid-template-columns:1fr; } }
 .marco { position:relative; aspect-ratio:16/9; background:#000; border-radius:8px; overflow:hidden; }
 .marco iframe { position:absolute; inset:0; width:100%; height:100%; border:0; }
+.marco [hidden] { display:none; }
 .aviso { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; padding:24px; text-align:center; color:#ddd; }
 .subtitulo { min-height:3.4em; margin:8px 0 0; padding:8px 12px; background:var(--tarjeta); border:1px solid var(--borde);
   border-radius:8px; text-align:center; white-space:pre-line; font-size:1.05rem; }
@@ -540,9 +543,17 @@ JS = """
     if (clase) { var p = document.createElement("span"); p.className = "punto " + clase; el.appendChild(p); }
     el.appendChild(document.createTextNode(texto));
   }
+  // Sin emisión, un aviso propio tapa el error "video no disponible" de YouTube.
+  function avisarSinVivo(mostrar) {
+    var marco = document.querySelector(".marco"), video = marco.querySelector("iframe"), aviso = document.getElementById("sin-vivo");
+    if (!video) return;  // sin canal configurado ya hay un aviso
+    if (!aviso) { aviso = document.createElement("div"); aviso.id = "sin-vivo"; aviso.className = "aviso"; aviso.textContent = T.sin_vivo; marco.appendChild(aviso); }
+    aviso.hidden = !mostrar; video.hidden = mostrar;
+  }
   function actualizar() {
     fetch("/api/v1/stream/status").then(function (r) { return r.json(); }).then(function (s) {
       poner(estado, s.running ? "on" : "off", s.running ? T.al_aire : T.detenida);
+      avisarSinVivo(!s.running);
     }).catch(function () { poner(estado, "", T.error); });
     fetch("/api/v1/stream/schedule").then(function (r) { return r.json(); }).then(function (s) {
       var nombre = s.bloque_calculado_ahora;
@@ -597,6 +608,7 @@ def render(lang: str) -> str:
             "al_aire": t["estado_al_aire"],
             "detenida": t["estado_detenida"],
             "error": t["estado_error"],
+            "sin_vivo": t["sin_vivo"],
             "idioma": lang,
             "subs_vacio": t["subs_vacio"],
             "bloques": {n: (n if lang == "es" else BLOQUE_EN[n]) for n in BLOQUE_EN},
@@ -606,6 +618,7 @@ def render(lang: str) -> str:
     return f"""<!doctype html>
 <html lang="{lang}">
 <head>
+<link rel="icon" href="data:,">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{escape(t["titulo"])}</title>

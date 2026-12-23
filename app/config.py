@@ -86,7 +86,11 @@ class Settings(BaseSettings):
     # inválida) — pasado el techo, el watchdog deja de insistir y loguea
     # CRITICAL hasta un POST /stream/start manual (que resetea el contador).
     watchdog_max_reintentos: int = 5
-    watchdog_ventana_seg: int = 600
+    # Pausa corta a propósito: con 600 s, un corte de red de 3 minutos dejaba el
+    # canal unos 7 minutos fuera del aire.
+    watchdog_ventana_seg: int = 120
+    # ffmpeg vivo pero sin avanzar (red trabada) durante este tiempo = se reinicia.
+    watchdog_sin_avance_seg: float = 30.0
 
     # --- Seguridad ---
     # Si se define, protege con el header 'X-Admin-Token' los endpoints que

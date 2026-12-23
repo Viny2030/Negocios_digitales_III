@@ -64,7 +64,10 @@ async def lifespan(app: FastAPI):
         # task, que recién corre después del yield: sin este paso, AUTOSTART
         # fallaba con "playlist vacía" y el canal quedaba fuera del aire tras
         # cada deploy. De paso, el primer ciclo ya no hace un reload innecesario.
-        scheduler.forzar()
+        try:
+            scheduler.forzar()
+        except (OSError, RuntimeError):
+            logger.exception("No se pudo armar la playlist al arrancar; el scheduler reintenta")
         scheduler.start()
     if settings.watchdog_enabled:
         watchdog.start()
@@ -73,7 +76,7 @@ async def lifespan(app: FastAPI):
         try:
             logger.info("AUTOSTART=true — arrancando el streamer al levantar el servicio")
             streamer.start()
-        except RuntimeError as e:
+        except (OSError, RuntimeError) as e:
             logger.error(f"No se pudo autostart-ear el streamer: {e}")
     yield
     logger.info("Apagando servicio — deteniendo el streamer, el scheduler y el watchdog si estaban corriendo")
@@ -83,18 +86,28 @@ async def lifespan(app: FastAPI):
     streamer.stop()
 
 
-app = FastAPI(
-    title="UMSA Vivo & Conectada — Stream Engine",
-    description="Control del streaming 24/7 (FFmpeg/RTMP), playlist, generación de contenido con IA y grilla horaria automática.",
-    lifespan=lifespan,
-)
-app.include_router(router_v1, prefix="/api/v1")
-# Página pública (video en vivo, manual y grafos en / y /en). Antes "/"
-# devolvía un JSON; ese dato ahora está en /api/v1/info. "/" sigue
-# respondiendo 200, así que el healthcheck de railway.toml no cambia.
-app.include_router(web.router)
+def crear_app() -> FastAPI:
+    # En producción no se publican /docs ni el esquema de la API.
+    publico = not settings.es_produccion
+    app = FastAPI(
+        title="UMSA Vivo & Conectada — Stream Engine",
+        description="Control del streaming 24/7 (FFmpeg/RTMP), playlist, generación de contenido con IA y grilla horaria automática.",
+        lifespan=lifespan,
+        docs_url="/docs" if publico else None,
+        redoc_url="/redoc" if publico else None,
+        openapi_url="/openapi.json" if publico else None,
+    )
+    app.include_router(router_v1, prefix="/api/v1")
+    # Página pública (video en vivo, manual y grafos en / y /en). Antes "/"
+    # devolvía un JSON; ese dato ahora está en /api/v1/info. "/" sigue
+    # respondiendo 200, así que el healthcheck de railway.toml no cambia.
+    app.include_router(web.router)
+
+    @app.get("/api/v1/info")
+    def info() -> dict:
+        return {"servicio": "umsa-stream-engine", "docs": "/docs", "sitio": {"es": "/", "en": "/en"}}
+
+    return app
 
 
-@app.get("/api/v1/info")
-def info() -> dict:
-    return {"servicio": "umsa-stream-engine", "docs": "/docs", "sitio": {"es": "/", "en": "/en"}}
+app = crear_app()

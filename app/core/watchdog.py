@@ -69,8 +69,21 @@ class StreamWatchdog:
 
     def chequear(self) -> None:
         """Un chequeo del watchdog (separado del loop para poder testearlo)."""
-        if not streamer.debe_estar_corriendo() or streamer.status()["running"]:
-            return  # todo en orden: parado a propósito, o corriendo bien
+        try:
+            self._chequear()
+        except Exception:  # noqa: BLE001 — la tarea no puede morir: se reintenta en el próximo chequeo
+            logger.exception("Watchdog: no se pudo reiniciar el streamer")
+
+    def _chequear(self) -> None:
+        if not streamer.debe_estar_corriendo():
+            return  # parado a propósito
+        trabado = False
+        if streamer.status()["running"]:
+            sin_avance = streamer.segundos_sin_avance() if hasattr(streamer, "segundos_sin_avance") else 0.0
+            if sin_avance <= settings.watchdog_sin_avance_seg:
+                return  # corriendo bien
+            trabado = True
+            logger.warning(f"Watchdog: ffmpeg lleva {sin_avance:.0f} s sin avanzar — se lo reinicia.")
 
         if self._reintentos_recientes() >= settings.watchdog_max_reintentos:
             if not self._agotado:
@@ -86,12 +99,12 @@ class StreamWatchdog:
             self._agotado = False
             logger.warning("Watchdog: pasó la ventana de reintentos — vuelvo a intentar levantar el streamer.")
 
-        logger.warning("Watchdog: el streamer no está corriendo y debería — reintentando arranque.")
         self._reintentos.append(datetime.now(UTC))
-        try:
+        if trabado:
+            streamer.reload()
+        else:
+            logger.warning("Watchdog: el streamer no está corriendo y debería — reintentando arranque.")
             streamer.start()
-        except RuntimeError as e:
-            logger.error(f"Watchdog: no se pudo reiniciar el streamer: {e}")
 
     def resetear(self) -> None:
         """Limpia el contador de reintentos (lo llama POST /stream/start)."""

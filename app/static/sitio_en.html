@@ -106,7 +106,7 @@ It takes prepared video clips and streams them in a loop with ffmpeg. Programmin
 <h3>How to add content</h3>
 <ol>
 <li><strong>With AI:</strong> <code>python scripts/cargar_carreras.py</code> generates the clips for programs that have no video yet, from each program's official page. For a single clip: <code>POST /api/v1/ai/clip</code> with a topic, a <code>nombre_archivo</code> starting with the school prefix (for example <code>hum_grado_psicologia</code>) and, optionally, a slide from <code>media/placas</code>.</li>
-<li><strong>Your own video:</strong> copy it to <code>media/videos</code> with the block prefix, already normalized to 1080p30 H.264/AAC. The scheduler picks it up at the next block change.</li>
+<li><strong>Your own video:</strong> copy it to <code>media/videos</code> with the block prefix, already normalized to 1080p30 H.264/AAC. The scheduler picks it up at the next block change. A clip that is empty, deleted or unreadable by ffprobe is left out of the broadcast and the channel carries on with the rest.</li>
 </ol>
 <p>In development, technical documentation for each endpoint is at <a href="/docs">/docs</a> (not published in production).</p>
 

@@ -41,6 +41,10 @@ from app.core.subtitulos_youtube import emisor_subtitulos
 from app.core.watchdog import watchdog
 
 logging.basicConfig(level=settings.log_level, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+# httpx registra en INFO la URL completa de cada pedido, y la de subtítulos de
+# YouTube está firmada: quien la lea en el log puede publicar en el evento.
+for _nombre in ("httpx", "httpcore"):
+    logging.getLogger(_nombre).setLevel(logging.WARNING)
 logger = logging.getLogger("main")
 
 

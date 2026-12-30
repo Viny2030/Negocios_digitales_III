@@ -38,6 +38,22 @@ os.environ.update(
 import pytest  # noqa: E402
 
 
+def pytest_configure(config):
+    config.addinivalue_line("markers", "clips_reales: verificar los clips con ffprobe de verdad")
+
+
+@pytest.fixture(autouse=True)
+def _clips_de_relleno(request, monkeypatch):
+    """Muchos tests usan archivos de 1 byte (o vacíos) como clips: ahí no se
+    verifica que se puedan leer. Lo prueba test_fallas_graves.py."""
+    if request.node.get_closest_marker("clips_reales"):
+        return
+    from app.core import clips, scheduler, streamer
+
+    for modulo in (clips, scheduler, streamer):
+        monkeypatch.setattr(modulo, "clip_legible", lambda nombre: True)
+
+
 @pytest.fixture
 def media_tmp() -> Path:
     return _TMP / "media"

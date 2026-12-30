@@ -75,10 +75,15 @@ def leer_playlist() -> list[str]:
     return nombres
 
 
+def contenido_playlist(nombres: list[str]) -> str:
+    """El texto "ffconcat" para esos clips, en ese orden."""
+    return "\n".join(f"file '{ruta_para_ffmpeg(n)}'" for n in nombres) + ("\n" if nombres else "")
+
+
 def escribir_playlist(nombres: list[str]) -> None:
     """Reescribe playlist.txt completo, de forma atómica, con los nombres
     dados (en ese orden)."""
-    contenido = "\n".join(f"file '{ruta_para_ffmpeg(n)}'" for n in nombres) + ("\n" if nombres else "")
+    contenido = contenido_playlist(nombres)
     tmp = settings.playlist_path.with_suffix(".tmp")
     with _LOCK_ESCRITURA:
         tmp.write_text(contenido, encoding="utf-8")

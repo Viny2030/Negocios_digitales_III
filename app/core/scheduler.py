@@ -43,6 +43,7 @@ from zoneinfo import ZoneInfo
 
 from app.config import settings
 from app.core.catalogo import FACULTADES
+from app.core.clips import clip_legible
 from app.core.playlist_io import escribir_playlist, leer_playlist
 from app.core.streamer import streamer
 
@@ -121,7 +122,8 @@ def _videos_con_prefijo(*prefijos: str) -> list[str]:
     dado, ej. facultad por facultad) y dentro de cada uno alfabético, estable
     entre reloads."""
     archivos = [p.name for p in settings.media_dir.iterdir() if p.is_file() and p.suffix.lower() in EXTENSIONES_VIDEO]
-    return [n for prefijo in prefijos for n in sorted(a for a in archivos if a.startswith(prefijo))]
+    ordenados = [n for prefijo in prefijos for n in sorted(a for a in archivos if a.startswith(prefijo))]
+    return [n for n in ordenados if clip_legible(n)]  # un clip roto no puede llegar a ffmpeg
 
 
 def _clips_para(bloque: Bloque) -> list[str]:
@@ -173,7 +175,8 @@ class SchedulerBloques:
         while not self._detener.is_set():
             try:
                 bloque = bloque_actual()
-                if self._hay_que_aplicar(bloque):
+                # También en un hilo aparte: revisa los clips con ffprobe.
+                if await asyncio.to_thread(self._hay_que_aplicar, bloque):
                     # En un hilo aparte: reload() hace stop() de ffmpeg, que puede
                     # esperar hasta 10 s; corrido directo en el loop de asyncio
                     # congelaba TODA la API (incluido el healthcheck) mientras tanto.
@@ -187,8 +190,12 @@ class SchedulerBloques:
 
     def _hay_que_aplicar(self, bloque: Bloque) -> bool:
         # Con la playlist vacía no se espera al cambio de bloque: en cuanto haya
-        # un clip se arma y sale al aire.
-        return bloque.nombre != self._bloque_actual or not leer_playlist()
+        # un clip se arma y sale al aire. Lo mismo si un clip de la lista se
+        # borró o quedó ilegible: se rearma sin él (y con el respaldo si hace falta).
+        if bloque.nombre != self._bloque_actual:
+            return True
+        nombres = leer_playlist()
+        return not nombres or not all(clip_legible(n) for n in nombres)
 
     def _aplicar(self, bloque: Bloque) -> str:
         clips = _clips_para(bloque)

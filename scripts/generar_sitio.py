@@ -342,7 +342,7 @@ TEXTOS = {
     "es": {
         "titulo": "UMSA Vivo & Conectada",
         "subtitulo": "Canal institucional de la UMSA que transmite las 24 horas en YouTube Live.",
-        "nav": [("video", "Video en vivo"), ("manual", "Manual"), ("grafos", "Grafos")],
+        "nav": [("video", "Canal"), ("manual", "Manual y grafos")],
         "otro_idioma": ("/en", "English"),
         "estado_titulo": "Estado de la emisión",
         "estado_cargando": "Consultando…",
@@ -360,7 +360,7 @@ Toma clips de video ya preparados y los emite en loop con ffmpeg. La programaci�
 <p>Los clips nuevos se pueden producir con inteligencia artificial: un modelo de lenguaje redacta el guion, Piper lo convierte en voz (corre en el propio servidor, sin costo por uso) y ffmpeg arma el video con una placa institucional de fondo.</p>
 
 <h3>Cómo ver la transmisión</h3>
-<p>Arriba está el reproductor del canal en vivo. Al lado se ve si el servicio está emitiendo y qué bloque corresponde a la hora actual. Si el reproductor dice que no hay transmisión, el canal todavía no se configuró en esta página (variable <code>YOUTUBE_CHANNEL_ID</code>) o la emisión está detenida.</p>
+<p>En la pestaña <a href="#video">Canal</a> está el reproductor del canal en vivo. Al lado se ve si el servicio está emitiendo y qué bloque corresponde a la hora actual. Si el reproductor dice que no hay transmisión, el canal todavía no se configuró en esta página (variable <code>YOUTUBE_CHANNEL_ID</code>) o la emisión está detenida.</p>
 <p>Debajo del reproductor aparecen los subtítulos de lo que se está emitiendo (en inglés en la <a href="/en">versión en inglés</a> de esta página). Se calculan en el servidor a partir del guion de cada clip, así que pueden adelantarse o atrasarse unos segundos respecto del video de YouTube. Los videos propios, cargados sin pasar por la IA, no tienen subtítulos.</p>
 
 <h3>Grilla de programación</h3>
@@ -412,7 +412,7 @@ Toma clips de video ya preparados y los emite en loop con ffmpeg. La programaci�
     "en": {
         "titulo": "UMSA Live & Connected",
         "subtitulo": "UMSA institutional channel streaming 24 hours a day on YouTube Live.",
-        "nav": [("video", "Live video"), ("manual", "Manual"), ("grafos", "Graphs")],
+        "nav": [("video", "Channel"), ("manual", "Manual and graphs")],
         "otro_idioma": ("/", "Español"),
         "estado_titulo": "Stream status",
         "estado_cargando": "Checking…",
@@ -430,7 +430,7 @@ It takes prepared video clips and streams them in a loop with ffmpeg. Programmin
 <p>New clips can be produced with artificial intelligence: a language model writes the script, Piper turns it into speech (it runs on the server itself, with no per-use cost) and ffmpeg builds the video over an institutional slide.</p>
 
 <h3>How to watch</h3>
-<p>The live channel player is at the top. Next to it you can see whether the service is streaming and which block matches the current time. If the player says there is no stream, the channel has not been set for this page yet (<code>YOUTUBE_CHANNEL_ID</code> variable) or streaming is stopped.</p>
+<p>The live channel player is in the <a href="#video">Channel</a> tab. Next to it you can see whether the service is streaming and which block matches the current time. If the player says there is no stream, the channel has not been set for this page yet (<code>YOUTUBE_CHANNEL_ID</code> variable) or streaming is stopped.</p>
 <p>Below the player you can read English subtitles of what is on air. The stream itself is narrated in Spanish; the subtitles are translated from the script of each clip and computed on the server, so they may run a few seconds ahead of or behind the YouTube video. Videos uploaded without going through the AI pipeline have no subtitles.</p>
 
 <h3>Programming schedule</h3>
@@ -497,6 +497,8 @@ h1 { margin:0 0 4px; font-size:1.7rem; }
 nav { display:flex; flex-wrap:wrap; gap:8px 18px; margin:16px 0 8px; padding-bottom:10px; border-bottom:1px solid var(--borde); }
 nav a { color:var(--acento); text-decoration:none; font-weight:600; }
 nav a.idioma { margin-left:auto; }
+nav a.pestana { padding:4px 14px; border:1px solid var(--borde); border-radius:999px; }
+nav a.pestana[aria-current] { background:var(--acento); border-color:var(--acento); color:var(--tarjeta); }
 a { color:var(--acento); }
 h2 { margin-top:40px; font-size:1.35rem; }
 h3 { margin-top:28px; font-size:1.08rem; }
@@ -536,6 +538,23 @@ footer { margin-top:48px; padding-bottom:32px; color:var(--suave); font-size:.9r
 JS = """
 (function () {
   var T = __TEXTOS_JS__;
+  // Pestañas: la dirección manda (#video, #manual, #grafos, #grafo-…), así cada
+  // una se puede compartir. Se oculta sin recargar: el video sigue andando.
+  var pestanas = document.querySelectorAll("a.pestana");
+  var canal = document.getElementById("panel-canal"), docs = document.getElementById("panel-docs");
+  function mostrarPestana() {
+    var id = location.hash.slice(1), destino = id ? document.getElementById(id) : null;
+    var enDocs = !!destino && docs.contains(destino);
+    canal.hidden = enDocs; docs.hidden = !enDocs;
+    for (var i = 0; i < pestanas.length; i++) {
+      var activa = (pestanas[i].getAttribute("href") === "#manual") === enDocs;
+      if (activa) pestanas[i].setAttribute("aria-current", "page"); else pestanas[i].removeAttribute("aria-current");
+    }
+    // El destino estaba oculto cuando el navegador intentó ir: se va ahora.
+    if (enDocs && id !== "manual") destino.scrollIntoView(); else window.scrollTo(0, 0);
+  }
+  window.addEventListener("hashchange", mostrarPestana);
+  mostrarPestana();
   var estado = document.getElementById("estado-emision");
   var bloque = document.getElementById("estado-bloque");
   function poner(el, clase, texto) {
@@ -594,7 +613,7 @@ def render(lang: str) -> str:
     import json
 
     t = TEXTOS[lang]
-    nav = "".join(f'<a href="#{ancla}">{escape(texto)}</a>' for ancla, texto in t["nav"])
+    nav = "".join(f'<a class="pestana" href="#{ancla}">{escape(texto)}</a>' for ancla, texto in t["nav"])
     href, idioma = t["otro_idioma"]
     nav += f'<a class="idioma" href="{href}" hreflang="{"en" if lang == "es" else "es"}">{escape(idioma)}</a>'
     manual = t["manual"].replace("__GRILLA__", _filas_grilla(lang))
@@ -634,6 +653,7 @@ def render(lang: str) -> str:
 <nav>{nav}</nav>
 </header>
 <main>
+<div id="panel-canal" class="panel">
 <section id="video" class="vivo">
 <div>
 <div class="marco">__VIDEO__</div>
@@ -645,8 +665,11 @@ def render(lang: str) -> str:
 <p><strong>{escape(t["bloque_actual"])}:</strong> <span id="estado-bloque">—</span></p>
 </aside>
 </section>
+</div>
+<div id="panel-docs" class="panel">
 {manual}
 {grafos}
+</div>
 </main>
 <footer>{escape(t["pie"])}</footer>
 <script>{JS.replace("__TEXTOS_JS__", textos_js)}</script>

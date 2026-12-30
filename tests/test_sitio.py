@@ -134,3 +134,16 @@ def test_info_json_sigue_disponible():
     r = client.get("/api/v1/info")
     assert r.status_code == 200
     assert r.json()["docs"] == "/docs"
+
+
+@pytest.mark.parametrize(
+    "lang,nombres", [("es", ["Canal", "Manual y grafos"]), ("en", ["Channel", "Manual and graphs"])]
+)
+def test_dos_pestanas_canal_y_documentacion(lang, nombres):
+    html = gen.render(lang)
+    assert re.findall(r'<a class="pestana" href="#(?:video|manual)"[^>]*>([^<]+)</a>', html) == nombres
+    canal, docs = html.split('<div id="panel-canal" class="panel">')[1].split('<div id="panel-docs" class="panel">')
+    assert "__VIDEO__" in canal and 'id="subtitulo"' in canal and "<svg" not in canal
+    assert 'id="manual"' in docs and docs.count("<svg") == 2
+    # Sin JavaScript se ve todo: los paneles no salen ocultos del servidor.
+    assert not re.search(r'class="panel"[^>]*\shidden', html)

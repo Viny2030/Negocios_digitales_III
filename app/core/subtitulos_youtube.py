@@ -86,8 +86,18 @@ class EmisorSubtitulosYouTube:
         self._enviados = {k: v for k, v in self._enviados.items() if v > limite}
 
     async def _ciclo(self) -> None:
+        fallo = None
         while not self._detener.is_set():
-            await asyncio.to_thread(self.chequear)  # el POST es bloqueante: fuera del loop de asyncio
+            try:
+                await asyncio.to_thread(self.chequear)  # el POST es bloqueante: fuera del loop de asyncio
+                fallo = None
+            except Exception as e:  # noqa: BLE001 — la tarea no puede morir: se reintenta en el próximo chequeo
+                # Solo el tipo: el mensaje puede traer la URL firmada. Una vez por
+                # falla, no cada medio segundo.
+                self.ultimo_error = type(e).__name__
+                if self.ultimo_error != fallo:
+                    fallo = self.ultimo_error
+                    logger.error(f"Falló el envío de subtítulos ({fallo}); se sigue intentando.")
             try:
                 await asyncio.wait_for(self._detener.wait(), timeout=INTERVALO_SEG)
             except TimeoutError:

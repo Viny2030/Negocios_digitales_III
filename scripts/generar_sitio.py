@@ -382,7 +382,7 @@ Toma clips de video ya preparados y los emite en loop con ffmpeg. La programaci�
 <h3>Cómo cargar contenido</h3>
 <ol>
 <li><strong>Con IA:</strong> <code>python scripts/cargar_carreras.py</code> genera los clips de las carreras que todavía no tienen video, a partir de la ficha oficial de cada una. Para un clip suelto: <code>POST /api/v1/ai/clip</code> con un tema, un <code>nombre_archivo</code> que empiece con el prefijo de la facultad (por ejemplo <code>hum_grado_psicologia</code>) y, si querés, una placa de <code>media/placas</code>.</li>
-<li><strong>Un video propio:</strong> copiarlo a <code>media/videos</code> con el prefijo del bloque, ya normalizado a 1080p30 H.264/AAC. El scheduler lo toma en el próximo cambio de bloque.</li>
+<li><strong>Un video propio:</strong> copiarlo a <code>media/videos</code> con el prefijo del bloque, ya normalizado a 1080p30 H.264/AAC. El scheduler lo toma en el próximo cambio de bloque. Un clip vacío, borrado o que ffprobe no puede leer queda fuera de la emisión y el canal sigue con el resto.</li>
 </ol>
 <p>En desarrollo, la documentación técnica de cada endpoint está en <a href="/docs">/docs</a> (en producción no se publica).</p>
 
@@ -452,7 +452,7 @@ It takes prepared video clips and streams them in a loop with ffmpeg. Programmin
 <h3>How to add content</h3>
 <ol>
 <li><strong>With AI:</strong> <code>python scripts/cargar_carreras.py</code> generates the clips for programs that have no video yet, from each program's official page. For a single clip: <code>POST /api/v1/ai/clip</code> with a topic, a <code>nombre_archivo</code> starting with the school prefix (for example <code>hum_grado_psicologia</code>) and, optionally, a slide from <code>media/placas</code>.</li>
-<li><strong>Your own video:</strong> copy it to <code>media/videos</code> with the block prefix, already normalized to 1080p30 H.264/AAC. The scheduler picks it up at the next block change.</li>
+<li><strong>Your own video:</strong> copy it to <code>media/videos</code> with the block prefix, already normalized to 1080p30 H.264/AAC. The scheduler picks it up at the next block change. A clip that is empty, deleted or unreadable by ffprobe is left out of the broadcast and the channel carries on with the rest.</li>
 </ol>
 <p>In development, technical documentation for each endpoint is at <a href="/docs">/docs</a> (not published in production).</p>
 

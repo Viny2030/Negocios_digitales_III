@@ -20,6 +20,7 @@ la cuenta de cero automáticamente, porque started_at cambia.
 
 from __future__ import annotations
 
+import logging
 import re
 from datetime import UTC, datetime
 from functools import lru_cache
@@ -29,6 +30,8 @@ from app.config import settings
 from app.core.streamer import streamer
 from app.services.media_service import MediaValidationError, probar_clip
 from app.services.subtitulos import ruta_subtitulos
+
+logger = logging.getLogger("al_aire")
 
 VENTANA_SEG = 20.0
 
@@ -73,14 +76,22 @@ def duracion(nombre_clip: str) -> float | None:
 
 @lru_cache(maxsize=512)
 def _cues_cacheados(ruta: str, mtime: float) -> tuple[tuple[float, float, str], ...]:
-    return tuple(parsear_srt(Path(ruta).read_text(encoding="utf-8")))
+    try:
+        return tuple(parsear_srt(Path(ruta).read_text(encoding="utf-8")))
+    except UnicodeDecodeError:  # cacheado por mtime: avisa una vez por versión del archivo
+        logger.warning(f"{Path(ruta).name} no es UTF-8 válido: ese clip sale sin subtítulos.")
+        return ()
 
 
 def cues(nombre_clip: str, idioma: str) -> tuple[tuple[float, float, str], ...]:
     ruta = ruta_subtitulos(Path(nombre_clip).stem, idioma)
     if not ruta.exists():
         return ()  # clip sin subtítulos (ej. un video propio): simplemente no se muestra nada
-    return _cues_cacheados(str(ruta), ruta.stat().st_mtime)
+    try:
+        return _cues_cacheados(str(ruta), ruta.stat().st_mtime)
+    except OSError as e:
+        logger.warning(f"No se pudo leer {ruta.name} ({type(e).__name__}): ese clip sale sin subtítulos.")
+        return ()
 
 
 def subtitulos_al_aire(

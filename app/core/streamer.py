@@ -35,7 +35,8 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 
 from app.config import settings
-from app.core.playlist_io import leer_playlist
+from app.core.clips import clip_legible
+from app.core.playlist_io import contenido_playlist, leer_playlist
 
 logger = logging.getLogger("streamer")
 
@@ -163,30 +164,39 @@ class FFmpegStreamer:
                 logger.error(f"ffmpeg terminó con código {proceso.returncode} — ver last_log_lines en /status")
 
     def start(self) -> None:
-        with self._ciclo_vida, self._lock:
-            if self._estado.proceso is not None and self._estado.proceso.poll() is None:
-                raise RuntimeError("El streamer ya está corriendo — llamá a /stop o /reload primero.")
-            # Se anota ANTES de validar: si falta contenido o algo falla, el
-            # watchdog y el scheduler siguen intentando en vez de darlo por parado.
-            self._debe_estar_corriendo = True
+        with self._ciclo_vida:
+            with self._lock:
+                if self._estado.proceso is not None and self._estado.proceso.poll() is None:
+                    raise RuntimeError("El streamer ya está corriendo — llamá a /stop o /reload primero.")
+                # Se anota ANTES de validar: si falta contenido o algo falla, el
+                # watchdog y el scheduler siguen intentando en vez de darlo por parado.
+                self._debe_estar_corriendo = True
             comando = self._comando_ffmpeg()
-            playlist = leer_playlist()
-            if not playlist:
+            # Fuera de _lock: revisar los clips con ffprobe puede tardar y no tiene
+            # que frenar a /status. _ciclo_vida ya impide otro start/stop.
+            nombres = leer_playlist()
+            if not nombres:
                 raise RuntimeError(
                     f"La playlist ({settings.playlist_path}) está vacía — no hay nada que transmitir. "
                     "Cargá clips (POST /api/v1/playlist o /ai/clip) o revisá el bloque horario actual."
                 )
+            playlist = [n for n in nombres if clip_legible(n)]
+            if not playlist:
+                raise RuntimeError(f"Ningún clip de la playlist es legible: {', '.join(nombres)}")
             logger.info(f"Arrancando ffmpeg: {ocultar_clave(' '.join(comando))}")
-            self._playlist_emision().write_bytes(settings.playlist_path.read_bytes())
-            proceso = subprocess.Popen(
-                comando,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.PIPE,
-            )
-            self._estado = _EstadoStreamer(proceso=proceso, started_at=datetime.now(UTC), playlist=playlist)
-            threading.Thread(target=self._leer_progreso, args=(proceso, self._estado), daemon=True).start()
-            self._reader_thread = threading.Thread(target=self._leer_stderr, args=(proceso, self._estado), daemon=True)
-            self._reader_thread.start()
+            self._playlist_emision().write_text(contenido_playlist(playlist), encoding="utf-8")
+            with self._lock:
+                proceso = subprocess.Popen(
+                    comando,
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.PIPE,
+                )
+                self._estado = _EstadoStreamer(proceso=proceso, started_at=datetime.now(UTC), playlist=playlist)
+                threading.Thread(target=self._leer_progreso, args=(proceso, self._estado), daemon=True).start()
+                self._reader_thread = threading.Thread(
+                    target=self._leer_stderr, args=(proceso, self._estado), daemon=True
+                )
+                self._reader_thread.start()
 
     def stop(self, timeout: float = 10.0) -> None:
         with self._ciclo_vida:
